@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#160b2e">
+<title>My TikTok Downloader</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:linear-gradient(145deg,#10071f,#251044,#10071f);
+ color:#fff;font-family:Arial,sans-serif;
+ min-height:100vh;
+}
+header{
+ text-align:center;padding:25px 12px;
+ background:#180c30;
+ border-bottom:1px solid #56318a;
+}
+header h1{margin:0;color:#ddaaff;font-size:25px}
+header p{color:#c7b5d9;font-size:13px}
+.container{max-width:850px;margin:auto;padding:16px}
+.panel{
+ background:#211337;border:1px solid #513174;
+ border-radius:15px;padding:16px;margin-bottom:17px;
+}
+h2{font-size:18px;color:#e1b9ff;margin-top:0}
+textarea{
+ width:100%;height:155px;
+ background:#120b20;color:white;
+ border:1px solid #68428f;border-radius:10px;
+ padding:13px;font-size:14px;outline:none;
+ resize:vertical;
+}
+textarea:focus{border-color:#c77dff}
+button{
+ border:0;border-radius:9px;padding:12px 14px;
+ font-size:13px;font-weight:bold;color:white;
+ background:linear-gradient(90deg,#8538db,#bd42a8);
+ cursor:pointer;
+}
+button:disabled{opacity:.45;cursor:not-allowed}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+.actions button{flex:1;min-width:110px}
+.secondary{background:#44305d}
+.green{background:linear-gradient(90deg,#168d65,#24b98b)}
+.status{font-size:13px;color:#d7b9f5;margin-top:12px;line-height:1.6}
+.success{color:#6ff0b8}
+.error{color:#ff8888}
+.results{display:grid;gap:13px}
+.video-card{
+ display:flex;gap:12px;background:#211337;
+ border:1px solid #543278;border-radius:13px;
+ padding:11px;overflow:hidden;
+}
+.thumb{
+ width:105px;height:145px;object-fit:cover;
+ border-radius:8px;background:#10071f;flex-shrink:0;
+}
+.info{flex:1;min-width:0}
+.info h3{font-size:14px;margin:4px 0 9px;line-height:1.5}
+.info p{font-size:12px;color:#c9b5dc;margin:6px 0}
+.card-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.card-actions button{padding:9px;font-size:12px}
+.open-btn{background:#49316c}
+.progress{
+ height:7px;background:#49345d;border-radius:10px;
+ overflow:hidden;margin-top:10px;
+}
+.progress div{height:100%;width:0;background:#d18aff}
+.note{
+ background:#302047;padding:12px;border-radius:9px;
+ font-size:12px;color:#d8c8e8;line-height:1.6;
+}
+footer{text-align:center;padding:22px;color:#a994bb;font-size:12px}
+@media(max-width:420px){
+ .video-card{gap:9px}
+ .thumb{width:88px;height:125px}
+ .info h3{font-size:13px}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+ <h1>💜 My TikTok Downloader</h1>
+ <p>ভিডিও Scan করুন, তথ্য দেখুন এবং ডাউনলোড করুন</p>
+</header>
+
+<div class="container">
+
+<section class="panel">
+ <h2>🔗 TikTok ভিডিও লিংক</h2>
+
+ <textarea id="links" placeholder="প্রতিটি TikTok লিংক নতুন লাইনে দিন।
+
+https://www.tiktok.com/@user/video/...
+https://vt.tiktok.com/...
+
+সর্বোচ্চ ৫০টি লিংক"></textarea>
+
+ <div class="actions">
+  <button id="scanBtn" onclick="scanAll()">🔍 SCAN</button>
+  <button class="secondary" onclick="clearAll()">CLEAR</button>
+ </div>
+
+ <div id="status" class="status">
+  সর্বোচ্চ ৫০টি ভিডিও Scan করতে পারবেন।
+ </div>
+
+ <div class="progress"><div id="progressBar"></div></div>
+</section>
+
+<section class="panel">
+ <h2>📥 Download Control</h2>
+
+ <div class="actions">
+  <button class="green" id="allBtn" onclick="downloadAll()" disabled>
+   ⬇ ALL DOWNLOAD
+  </button>
+  <button id="zipBtn" onclick="downloadZip()" disabled>
+   📦 ZIP DOWNLOAD
+  </button>
+ </div>
+
+ <p class="status" id="downloadStatus">
+  Scan করার পর Download চালু হবে।
+ </p>
+
+ <div class="note">
+  ⚠️ কিছু ভিডিও সার্ভার সরাসরি ডাউনলোড বা ZIP-এর জন্য
+  অনুমতি নাও দিতে পারে। সেক্ষেত্রে নতুন ট্যাবে ভিডিও খুলে
+  প্ল্যাটফর্মের অনুমোদিত ডাউনলোড অপশন ব্যবহার করুন।
+ </div>
+</section>
+
+<h2>🎬 ভিডিও তালিকা</h2>
+<div id="results" class="results"></div>
+
+</div>
+
+<footer>
+ My TikTok Downloader © 2026
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+<script>
+const API="https://www.tikwm.com/api/";
+
+const linksInput=document.getElementById("links");
+const results=document.getElementById("results");
+const statusBox=document.getElementById("status");
+const progressBar=document.getElementById("progressBar");
+const downloadStatus=document.getElementById("downloadStatus");
+
+let videos=[];
+let busy=false;
+
+function status(message,type=""){
+ statusBox.className="status "+type;
+ statusBox.textContent=message;
+}
+
+function safeName(name){
+ return (name||"TikTok_Video")
+ .replace(/[\\/:*?"<>|]/g,"_")
+ .replace(/\s+/g,"_")
+ .slice(0,70);
+}
+
+function getLinks(){
+ const raw=linksInput.value.split(/\s+/).map(x=>x.trim()).filter(Boolean);
+ return [...new Set(raw.filter(x=>x.includes("tiktok.com")))];
+}
+
+function validLink(url){
+ try{
+  const u=new URL(url);
+  return u.protocol==="https:" &&
+   (u.hostname==="tiktok.com" || u.hostname.endsWith(".tiktok.com"));
+ }catch(e){return false}
+}
+
+function mediaUrl(url){
+ if(!url)return "";
+ if(url.startsWith("//"))return "https:"+url;
+ if(url.startsWith("/"))return "https://www.tikwm.com"+url;
+ return url;
+}
+
+function setProgress(done,total){
+ progressBar.style.width=(total?done/total*100:0)+"%";
+}
+
+async function scanVideo(url){
+ const response=await fetch(API+"?url="+encodeURIComponent(url));
+
+ if(!response.ok)throw new Error("API সংযোগ ব্যর্থ");
+
+ const json=await response.json();
+
+ if(json.code!==0 || !json.data){
+  throw new Error(json.msg||"ভিডিও তথ্য পাওয়া যায়নি");
+ }
+
+ const d=json.data;
+
+ return {
+  original:url,
+  title:d.title||"TikTok Video",
+  author:d.author?.nickname||d.author?.unique_id||"Unknown",
+  cover:mediaUrl(d.cover||d.origin_cover),
+  play:mediaUrl(d.play||d.hdplay||d.wmplay),
+  error:""
+ };
+}
+
+function render(){
+ results.replaceChildren();
+
+ videos.forEach((video,index)=>{
+  const card=document.createElement("div");
+  card.className="video-card";
+
+  const img=document.createElement("img");
+  img.className="thumb";
+  img.src=video.cover||"";
+  img.alt="Thumbnail";
+  img.loading="lazy";
+
+  const info=document.createElement("div");
+  info.className="info";
+
+  const title=document.createElement("h3");
+  title.textContent=video.title;
+
+  const author=document.createElement("p");
+  author.textContent="👤 "+video.author;
+
+  const state=document.createElement("p");
+  state.className=video.play?"success":"error";
+  state.textContent=video.play?"✓ Scan সফল":"✕ "+(video.error||"তথ্য পাওয়া যায়নি");
+
+  info.append(title,author,state);
+
+  if(video.play){
+   const actions=document.createElement("div");
+   actions.className="card-actions";
+
+   const download=document.createElement("button");
+   download.textContent="⬇ Download";
+   download.onclick=()=>openVideo(video);
+
+   const open=document.createElement("button");
+   open.textContent="↗ Open";
+   open.className="open-btn";
+   open.onclick=()=>openVideo(video);
+
+   actions.append(download,open);
+   info.appendChild(actions);
+  }
+
+  card.append(img,info);
+  results.appendChild(card);
+ });
+
+ const ready=videos.filter(v=>v.play).length;
+
+ document.getElementById("allBtn").disabled=ready===0||busy;
+ document.getElementById("zipBtn").disabled=ready===0||busy;
+}
+
+async function scanAll(){
+ if(busy)return;
+
+ const links=getLinks();
+
+ if(!links.length){
+  status("প্রথমে TikTok লিংক দিন।","error");
+  return;
+ }
+
+ if(links.length>50){
+  status("সর্বোচ্চ ৫০টি লিংক দিতে পারবেন।","error");
+  return;
+ }
+
+ const invalid=links.filter(x=>!validLink(x));
+
+ if(invalid.length){
+  status("কিছু লিংক সঠিক HTTPS TikTok লিংক নয়।","error");
+  return;
+ }
+
+ busy=true;
+ videos=[];
+ render();
+
+ document.getElementById("scanBtn").disabled=true;
+ setProgress(0,links.length);
+
+ let done=0;
+
+ for(const link of links){
+  try{
+   videos.push(await scanVideo(link));
+  }catch(e){
+   videos.push({
+    original:link,
+    title:"ভিডিও Scan ব্যর্থ",
+    author:"Unknown",
+    cover:"",
+    play:"",
+    error:e.message
+   });
+  }
+
+  done++;
+  setProgress(done,links.length);
+  render();
+  status("Scan চলছে: "+done+"/"+links.length);
+ }
+
+ busy=false;
+ document.getElementById("scanBtn").disabled=false;
+
+ const ready=videos.filter(v=>v.play).length;
+
+ status("Scan শেষ! সফল "+ready+"টি, ব্যর্থ "+
+  (videos.length-ready)+"টি।",ready?"success":"error");
+
+ render();
+}
+
+/* সরাসরি ভিডিও URL নতুন ট্যাবে খোলা */
+function openVideo(video){
+ if(!video || !video.play){
+  downloadStatus.textContent="ভিডিও URL পাওয়া যায়নি।";
+  return;
+ }
+
+ const win=window.open(video.play,"_blank","noopener");
+
+ if(!win){
+  downloadStatus.textContent=
+   "Chrome নতুন ট্যাব ব্লক করেছে। Browser settings পরীক্ষা করুন।";
+ }else{
+  downloadStatus.textContent=
+   "ভিডিওর লিংক নতুন ট্যাবে খোলা হয়েছে।";
+ }
+}
+
+/* ধারাবাহিক Download চেষ্টা */
+async function downloadAll(){
+ if(busy)return;
+
+ const ready=videos.filter(v=>v.play);
+
+ if(!ready.length)return;
+
+ busy=true;
+ render();
+
+ downloadStatus.textContent=
+  "ডাউনলোডের জন্য ভিডিও লিংক খোলা হচ্ছে।";
+
+ let count=0;
+
+ for(let i=0;i<ready.length;i++){
+  const v=ready[i];
+
+  const win=window.open(v.play,"_blank");
+
+  if(win)count++;
+
+  downloadStatus.textContent=
+   "খোলা হয়েছে: "+count+" / "+ready.length;
+
+  await new Promise(r=>setTimeout(r,1200));
+ }
+
+ busy=false;
+ render();
+
+ downloadStatus.textContent=
+  "প্রক্রিয়া শেষ। খোলা হয়েছে "+count+
+  "টি লিংক। Chrome-এর Downloads পরীক্ষা করুন।";
+}
+
+/* ZIP: কেবল CORS-অনুমোদিত ফাইলের জন্য */
+async function downloadZip(){
+ if(busy)return;
+
+ const ready=videos.filter(v=>v.play);
+
+ if(!ready.length)return;
+
+ if(typeof JSZip==="undefined"){
+  downloadStatus.textContent=
+   "ZIP লাইব্রেরি লোড হয়নি। ইন্টারনেট পরীক্ষা করুন।";
+  return;
+ }
+
+ busy=true;
+ render();
+
+ const zip=new JSZip();
+ let success=0;
+ let failed=0;
+
+ for(let i=0;i<ready.length;i++){
+  const v=ready[i];
+
+  downloadStatus.textContent=
+   "ZIP-এর জন্য ফাইল সংগ্রহ হচ্ছে: "+(i+1)+"/"+ready.length;
+
+  try{
+   const response=await fetch(v.play);
+
+   if(!response.ok)throw new Error("HTTP "+response.status);
+
+   const blob=await response.blob();
+
+   if(!blob.size)throw new Error("Empty file");
+
+   const filename=
+    String(i+1).padStart(2,"0")+"-"+
+    safeName(v.title)+".mp4";
+
+   zip.file(filename,blob);
+   success++;
+  }catch(e){
+   failed++;
+   console.error("ZIP error:",e);
+  }
+ }
+
+ if(success===0){
+  busy=false;
+  render();
+  downloadStatus.textContent=
+   "ZIP তৈরি হয়নি। ভিডিও সার্ভার CORS অনুমতি দেয়নি।";
+  return;
+ }
+
+ try{
+  downloadStatus.textContent="ZIP তৈরি হচ্ছে...";
+
+  const blob=await zip.generateAsync({
+   type:"blob",
+   compression:"STORE"
+  });
+
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+
+  a.href=url;
+  a.download="TikTok_Videos.zip";
+
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+
+  downloadStatus.textContent=
+   "ZIP ডাউনলোড শুরু হয়েছে। সফল: "+success+
+   ", ব্যর্থ: "+failed;
+ }catch(e){
+  downloadStatus.textContent="ZIP Error: "+e.message;
+ }
+
+ busy=false;
+ render();
+}
+
+function clearAll(){
+ if(busy)return;
+
+ videos=[];
+ linksInput.value="";
+ progressBar.style.width="0%";
+ results.replaceChildren();
+
+ document.getElementById("allBtn").disabled=true;
+ document.getElementById("zipBtn").disabled=true;
+
+ status("সব তথ্য মুছে ফেলা হয়েছে।");
+ downloadStatus.textContent="কোনো ডাউনলোড চলছে না।";
+}
+</script>
+
+</body>
+  </html>
